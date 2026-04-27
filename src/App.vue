@@ -113,11 +113,10 @@ const handleLocationError = (error) => {
 onMounted(async () => {
   // 注释掉自动定位，因为需要API Key才能正常工作
   // 先显示提示信息，让用户知道需要配置API Key
-  errorMessage.value = '请先在 weatherService.js 中配置您的和风天气API Key，然后即可使用所有功能';
-  currentCity.value = '等待配置API Key';
+  // errorMessage.value = '请先在 weatherService.js 中配置您的和风天气API Key，然后即可使用所有功能';
+  // currentCity.value = '等待配置API Key';
   
   // 以下是完整功能的代码，配置API Key后可以取消注释
-  /*
   try {
     const location = await getLocationByIP();
     await handleLocationFound(location);
@@ -125,7 +124,6 @@ onMounted(async () => {
     console.error('自动定位失败:', error);
     errorMessage.value = '自动定位失败，请手动搜索城市';
   }
-  */
 });
 </script>
 
