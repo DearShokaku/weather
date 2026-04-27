@@ -348,9 +348,18 @@ export const getAirQuality = async (locationId) => {
         if (response.data && response.data.code === '200') {
           if (DEBUG_MODE) console.log(`成功: ${config.description}`);
           return response.data;
+        } else if (response.data && response.data.code) {
+          lastError = `API返回错误码: ${response.data.code}`;
+          if (DEBUG_MODE) console.log(`API返回错误码: ${response.data.code}`);
         }
       } catch (err) {
-        if (DEBUG_MODE) console.log('空气质量请求失败:', err.message);
+        if (DEBUG_MODE) {
+          console.log('空气质量请求失败:', err.message);
+          if (err.response) {
+            console.log('错误响应状态:', err.response.status);
+            console.log('错误响应数据:', err.response.data);
+          }
+        }
         lastError = err.message;
         continue;
       }
@@ -363,20 +372,7 @@ export const getAirQuality = async (locationId) => {
     throw new Error(`获取空气质量失败，最后一个错误: ${lastError}`);
   } catch (error) {
     console.error('获取空气质量失败:', error);
-    console.warn('空气质量API失败，返回默认值');
-    return {
-      code: '200',
-      now: {
-        aqi: '--',
-        category: '未知',
-        pm2p5: '--',
-        pm10: '--',
-        o3: '--',
-        no2: '--',
-        so2: '--',
-        co: '--',
-      }
-    };
+    throw error;
   }
 };
 

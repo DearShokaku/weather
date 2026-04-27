@@ -65,6 +65,8 @@ import { searchCity, getLocationByIP } from '../services/weatherService';
 
 const emit = defineEmits(['citySelected', 'locationFound', 'error']);
 
+const DEBUG_MODE = true;
+
 const searchQuery = ref('');
 const suggestions = ref([]);
 const showSuggestionsList = ref(false);
@@ -122,11 +124,30 @@ const hideSuggestions = () => {
   }, 200);
 };
 
-const handleSearch = () => {
+const handleSearch = async () => {
+  const query = searchQuery.value.trim();
+  if (!query) {
+    errorMessage.value = '请输入城市名称';
+    return;
+  }
+  
   if (suggestions.value.length > 0) {
     selectCity(suggestions.value[0]);
-  } else if (searchQuery.value.trim()) {
-    errorMessage.value = '未找到该城市，请尝试其他关键词';
+    return;
+  }
+  
+  errorMessage.value = '';
+  
+  try {
+    const result = await searchCity(query);
+    if (result.code === '200' && result.location && result.location.length > 0) {
+      selectCity(result.location[0]);
+    } else {
+      errorMessage.value = '未找到该城市，请尝试其他关键词';
+    }
+  } catch (error) {
+    console.error('搜索城市失败:', error);
+    errorMessage.value = '搜索失败，请稍后重试';
   }
 };
 
@@ -137,12 +158,73 @@ const selectCity = (city) => {
   emit('citySelected', city);
 };
 
+const getGeolocation = () => {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error('浏览器不支持地理定位'));
+      return;
+    }
+    
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        resolve({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+          source: 'geolocation',
+        });
+      },
+      (error) => {
+        let message = '定位失败';
+        switch (error.code) {
+          case error.PERMISSION_DENIED:
+            message = '用户拒绝了地理定位请求';
+            break;
+          case error.POSITION_UNAVAILABLE:
+            message = '位置信息不可用';
+            break;
+          case error.TIMEOUT:
+            message = '获取位置超时';
+            break;
+        }
+        reject(new Error(message));
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0,
+      }
+    );
+  });
+};
+
 const handleLocate = async () => {
   isLocating.value = true;
   errorMessage.value = '';
   
   try {
-    const location = await getLocationByIP();
+    let location = null;
+    
+    try {
+      if (DEBUG_MODE) console.log('尝试使用浏览器地理定位...');
+      location = await getGeolocation();
+      if (DEBUG_MODE) console.log('浏览器地理定位成功:', location);
+      
+      const searchResult = await searchCity(`${location.latitude},${location.longitude}`);
+      
+      if (searchResult.code === '200' && searchResult.location && searchResult.location.length > 0) {
+        const city = searchResult.location[0];
+        searchQuery.value = city.name;
+        emit('citySelected', city);
+        return;
+      }
+    } catch (geoError) {
+      if (DEBUG_MODE) console.log('浏览器地理定位失败，尝试IP定位:', geoError.message);
+    }
+    
+    location = await getLocationByIP();
+    if (DEBUG_MODE) console.log('IP定位结果:', location);
+    
     emit('locationFound', location);
     searchQuery.value = location.city || '当前位置';
   } catch (error) {

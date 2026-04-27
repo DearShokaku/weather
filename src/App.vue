@@ -42,30 +42,50 @@ const fetchAllWeatherData = async (locationId) => {
   errorMessage.value = '';
   
   try {
-    // 并行获取所有天气数据
-    const [currentRes, forecastRes, airQualityRes] = await Promise.all([
+    const results = await Promise.allSettled([
       getCurrentWeather(locationId),
       get7DayForecast(locationId),
       getAirQuality(locationId)
     ]);
     
-    if (currentRes.code === '200' && currentRes.now) {
-      currentWeather.value = currentRes.now;
-      currentWeatherCode.value = Number(currentRes.now.icon);
+    const currentResult = results[0];
+    const forecastResult = results[1];
+    const airQualityResult = results[2];
+    
+    if (currentResult.status === 'fulfilled') {
+      const currentRes = currentResult.value;
+      if (currentRes.code === '200' && currentRes.now) {
+        currentWeather.value = currentRes.now;
+        currentWeatherCode.value = Number(currentRes.now.icon);
+      } else {
+        throw new Error('获取实时天气失败');
+      }
     } else {
       throw new Error('获取实时天气失败');
     }
     
-    if (forecastRes.code === '200' && forecastRes.daily) {
-      forecastData.value = forecastRes.daily;
+    if (forecastResult.status === 'fulfilled') {
+      const forecastRes = forecastResult.value;
+      if (forecastRes.code === '200' && forecastRes.daily) {
+        forecastData.value = forecastRes.daily;
+      } else {
+        throw new Error('获取天气预报失败');
+      }
     } else {
       throw new Error('获取天气预报失败');
     }
     
-    if (airQualityRes.code === '200' && airQualityRes.now) {
-      airQuality.value = airQualityRes.now;
+    if (airQualityResult.status === 'fulfilled') {
+      const airQualityRes = airQualityResult.value;
+      if (airQualityRes.code === '200' && airQualityRes.now) {
+        airQuality.value = airQualityRes.now;
+      } else {
+        console.warn('获取空气质量失败，API返回:', airQualityRes);
+        airQuality.value = null;
+      }
     } else {
-      throw new Error('获取空气质量失败');
+      console.warn('获取空气质量失败:', airQualityResult.reason);
+      airQuality.value = null;
     }
   } catch (error) {
     console.error('获取天气数据失败:', error);
@@ -172,9 +192,9 @@ onMounted(async () => {
           :location="currentCity"
         />
         
-        <div class="forecast-air-container">
+        <div class="forecast-air-container" :class="{ 'only-forecast': !airQuality }">
           <ForecastWeather :forecastData="forecastData" />
-          <AirQuality :airData="airQuality" />
+          <AirQuality v-if="airQuality" :airData="airQuality" />
         </div>
       </div>
       
@@ -445,6 +465,10 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 24px;
+}
+
+.forecast-air-container.only-forecast {
+  grid-template-columns: 1fr;
 }
 
 /* 空状态 */
